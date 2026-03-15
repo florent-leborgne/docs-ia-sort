@@ -1,0 +1,2235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Docs Card Sort v2</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f5f5f5;
+  --surface: #ffffff;
+  --border: #e0e0e0;
+  --text: #222;
+  --text-muted: #888;
+  --text-light: #aaa;
+  --accent: #0077cc;
+  --badge-new: #d4edda;
+  --badge-new-text: #155724;
+  --badge-reordered: #e9ecef;
+  --badge-reordered-text: #495057;
+  --badge-moved: #cce5ff;
+  --badge-moved-text: #004085;
+  --badge-promoted: #d1ecf1;
+  --badge-promoted-text: #0c5460;
+  --badge-demoted: #e8d5f5;
+  --badge-demoted-text: #6f2da8;
+  --badge-renamed: #fff3cd;
+  --badge-renamed-text: #856404;
+  --badge-combo: #e9d8fd;
+  --badge-combo-text: #5b2d8e;
+  --drop-line: #0077cc;
+  --ghost-bg: #fafafa;
+  --btn-bg: #eee;
+  --btn-hover: #ddd;
+  font-size: 14px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ── */
+#header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+#header h1 {
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+
+#header-spacer { flex: 1; }
+
+.btn {
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--btn-bg);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.1s;
+}
+.btn:hover { background: var(--btn-hover); }
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary:hover { background: #005fa3; }
+.btn-danger { background: #dc3545; color: #fff; border-color: #dc3545; }
+.btn-danger:hover { background: #b02a37; }
+
+#flash {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #333;
+  color: #fff;
+  padding: 8px 18px;
+  border-radius: 6px;
+  font-size: 13px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  z-index: 9999;
+}
+#flash.show { opacity: 1; }
+
+/* ── Main area ── */
+#main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── Tree panels (shared) ── */
+.tree-panel {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.tree-panel-header {
+  position: sticky;
+  top: 0;
+  background: #f0f4f8;
+  border-bottom: 1px solid var(--border);
+  padding: 6px 10px 5px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  z-index: 10;
+  flex-shrink: 0;
+}
+
+#ref-panel {
+  width: 340px;
+  flex-shrink: 0;
+  border-right: 2px solid var(--border);
+}
+
+#tree-panel {
+  flex: 1;
+  min-width: 280px;
+  position: relative;
+}
+
+.tree-create-btn {
+  display: block;
+  margin: 6px auto;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  padding: 4px 10px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.tree-create-btn:hover { color: var(--accent); background: #f0f8ff; }
+
+#tree-panel.drag-target {
+  background: #f0f8ff;
+  outline: 2px dashed #0077cc;
+  outline-offset: -2px;
+}
+
+.tree {
+  padding: 4px 0;
+  position: relative;
+  flex: 1;
+}
+
+/* Empty state for right panel */
+#tree-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+#tree-empty-inner {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+  pointer-events: none;
+  line-height: 1.6;
+}
+#tree-empty-inner .empty-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  cursor: pointer;
+  pointer-events: all;
+  background: none;
+  border: none;
+  font-size: 13px;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#tree-empty-inner .empty-add:hover { opacity: 0.75; }
+
+.row {
+  display: flex;
+  align-items: center;
+  padding: 3px 8px;
+  position: relative;
+  user-select: none;
+  min-height: 26px;
+  gap: 2px;
+}
+.row:hover { background: #f0f4f8; }
+
+/* Left panel rows are draggable */
+#ref-tree .row {
+  cursor: grab;
+}
+#ref-tree .row:active {
+  cursor: grabbing;
+}
+/* Rows already placed get a muted look */
+#ref-tree .row.already-placed {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.row-toggle {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  cursor: pointer;
+  color: var(--text-muted);
+  border-radius: 3px;
+}
+.row-toggle:hover { background: var(--btn-hover); }
+.row-toggle.spacer { cursor: default; }
+.row-toggle.spacer:hover { background: transparent; }
+
+/* Status dot on left panel */
+.ref-dot {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  margin: 0 2px;
+  pointer-events: none;
+}
+.ref-dot.missing {
+  color: #e55;
+  font-size: 10px;
+}
+.ref-dot.placed {
+  color: #aaa;
+  font-size: 9px;
+}
+
+.row-handle {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--text-light);
+  cursor: grab;
+  opacity: 0;
+  border-radius: 3px;
+  transition: opacity 0.1s;
+}
+.row:hover .row-handle { opacity: 1; }
+.row-handle:active { cursor: grabbing; }
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+}
+.row-title {
+  min-width: 0;
+  outline: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding: 1px 3px;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-title:focus {
+  border-color: var(--accent);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  background: #fff;
+  outline: 2px solid rgba(0,119,204,0.2);
+  cursor: text;
+}
+
+/* Right panel title is editable */
+#tree .row-title {
+  cursor: text;
+}
+/* Left panel title is read-only */
+#ref-tree .row-title {
+  cursor: default;
+  pointer-events: none;
+}
+
+.row.depth-0 .row-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+.row.depth-1 .row-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.row.depth-2 .row-title {
+  font-size: 13px;
+}
+.row.depth-3 .row-title {
+  font-size: 12px;
+  color: #555;
+}
+
+/* Badges */
+.badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  white-space: nowrap;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+.badge-new { background: var(--badge-new); color: var(--badge-new-text); }
+.badge-reordered { background: var(--badge-reordered); color: var(--badge-reordered-text); }
+.badge-moved { background: var(--badge-moved); color: var(--badge-moved-text); }
+.badge-promoted { background: var(--badge-promoted); color: var(--badge-promoted-text); }
+.badge-demoted { background: var(--badge-demoted); color: var(--badge-demoted-text); }
+.badge-renamed { background: var(--badge-renamed); color: var(--badge-renamed-text); }
+.badge-combo { background: var(--badge-combo); color: var(--badge-combo-text); }
+
+.row-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.row:hover .row-actions { display: flex; }
+
+.act-btn {
+  font-size: 11px;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--btn-bg);
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.act-btn:hover { background: var(--btn-hover); color: var(--text); }
+.act-btn.del:hover { background: #fde8e8; border-color: #dc3545; color: #dc3545; }
+
+/* Drop indicator */
+#drop-line {
+  position: absolute;
+  right: 8px;
+  height: 3px;
+  background: var(--drop-line);
+  border-radius: 2px;
+  pointer-events: none;
+  display: none;
+  z-index: 100;
+  box-shadow: 0 0 0 2px rgba(0,119,204,0.15);
+}
+#drop-line::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--drop-line);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0,119,204,0.25);
+}
+
+/* Parent row highlight during drag */
+.row.drop-parent {
+  background: #e8f3ff !important;
+  outline: 1px solid rgba(0,119,204,0.3);
+  outline-offset: -1px;
+  border-radius: 3px;
+}
+
+/* Drag ghost */
+#drag-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9998;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 13px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  opacity: 0.9;
+  max-width: 300px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: none;
+}
+
+/* ── Diff panel ── */
+#diff-panel {
+  width: 280px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  display: none;
+  flex-direction: column;
+}
+#diff-panel.open { display: flex; }
+#diff-panel h2 {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 12px 6px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+.diff-section { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.diff-section h3 {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  letter-spacing: 0.05em;
+}
+.diff-item {
+  font-size: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid #f0f0f0;
+  line-height: 1.4;
+}
+.diff-item:last-child { border-bottom: none; }
+.diff-item .di-title { font-weight: 500; }
+.diff-item .di-detail { font-size: 11px; color: var(--text-muted); }
+.diff-empty { font-size: 12px; color: var(--text-muted); padding: 12px; text-align: center; }
+
+/* ── Import modal ── */
+#modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 9990;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+#modal-overlay.open { display: flex; }
+#modal {
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 20px;
+  width: 480px;
+  max-width: 90vw;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+}
+#modal h3 { font-size: 15px; margin-bottom: 12px; }
+#modal textarea {
+  width: 100%;
+  height: 200px;
+  font-family: monospace;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px;
+  resize: vertical;
+}
+#modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+
+/* scrollbar */
+.tree-panel::-webkit-scrollbar { width: 6px; }
+.tree-panel::-webkit-scrollbar-track { background: transparent; }
+.tree-panel::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>Docs Card Sort v2</h1>
+  <div id="header-spacer"></div>
+  <button class="btn btn-danger" onclick="App.resetState()">Reset</button>
+  <button class="btn" onclick="App.exportJSON()">Export</button>
+  <button class="btn" onclick="App.showImport()">Import</button>
+  <button class="btn" id="btn-diff" onclick="App.toggleDiff()">Show missing</button>
+</div>
+
+<div id="main">
+  <div id="ref-panel" class="tree-panel">
+    <div class="tree-panel-header">Reference (original)</div>
+    <div id="ref-tree" class="tree"></div>
+  </div>
+  <div id="tree-panel" class="tree-panel">
+    <div class="tree-panel-header">Your navigation</div>
+    <div id="tree" class="tree"></div>
+    <div id="drop-line"></div>
+  </div>
+  <div id="diff-panel">
+    <h2>Missing &amp; changes</h2>
+    <div id="diff-content"></div>
+  </div>
+</div>
+
+<div id="drag-ghost"></div>
+<div id="flash"></div>
+
+<div id="modal-overlay">
+  <div id="modal">
+    <h3>Import JSON</h3>
+    <textarea id="import-textarea" placeholder="Paste exported JSON here..."></textarea>
+    <div id="modal-actions">
+      <button class="btn" onclick="App.closeImport()">Cancel</button>
+      <button class="btn btn-primary" onclick="App.doImport()">Import</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const App = (() => {
+  'use strict';
+
+  // ── helpers ──────────────────────────────────────────────────
+  function n(id, title, parentId, order) {
+    return { id, title, parentId: parentId === undefined ? null : parentId, order };
+  }
+
+  // ── ORIGINAL_NODES ───────────────────────────────────────────
+  const ORIGINAL_NODES = Object.freeze([
+    // L1 (depth 0)
+    n('get-started',    'Elastic fundamentals',                        null, 0),
+    n('solutions',      'Solutions and use cases',                     null, 1),
+    n('manage-data',    'Manage data',                                 null, 2),
+    n('explore-analyze','Explore and analyze data with Kibana',        null, 3),
+    n('deploy-manage',  'Deploy and manage',                           null, 4),
+    n('cloud-account',  'Manage your Cloud account and preferences',   null, 5),
+    n('troubleshoot',   'Troubleshooting',                             null, 6),
+    n('release-notes',  'Elastic release notes',                       null, 7),
+    n('reference',      'Reference',                                   null, 8),
+    n('extend',         'Extend and contribute',                       null, 9),
+    n('contribute-docs','Contribute to Elastic documentation',         null, 10),
+
+    // L2 — get-started
+    n('gs-intro',    'Introduction',                   'get-started', 0),
+    n('gs-trial',    'Evaluate Elastic during a trial','get-started', 1),
+    n('gs-deploy',   'Deployment options',             'get-started', 2),
+    n('gs-stack',    'The Elastic Stack',              'get-started', 3),
+    n('gs-versioning','Versioning and availability',   'get-started', 4),
+    n('gs-howto-docs','How to use the documentation',  'get-started', 5),
+
+    // L2 — solutions
+    n('sol-es',     'Elasticsearch solution overview',           'solutions', 0),
+    n('sol-obs',    'Elastic Observability solution overview',   'solutions', 1),
+    n('sol-sec',    'Elastic Security solution overview',        'solutions', 2),
+    n('sol-search', 'Search use case',                           'solutions', 3),
+
+    // L2 — manage-data
+    n('md-store',    'The Elasticsearch data store',         'manage-data', 0),
+    n('md-ingest',   'Ingest: bring your data to Elastic',   'manage-data', 1),
+    n('md-lifecycle','Data lifecycle',                       'manage-data', 2),
+    n('md-migrate',  'Migrate your Elasticsearch data',      'manage-data', 3),
+    n('md-timeseries','Use case: time series data management','manage-data', 4),
+
+    // L2 — explore-analyze
+    n('ea-learn',     'Learn data exploration and visualization','explore-analyze', 0),
+    n('ea-query',     'Querying and filtering',                  'explore-analyze', 1),
+    n('ea-geo',       'Geospatial analysis',                     'explore-analyze', 2),
+    n('ea-transforms','Transforming data',                       'explore-analyze', 3),
+    n('ea-inference', 'Elastic Inference',                       'explore-analyze', 4),
+    n('ea-ml',        'What is Elastic Machine Learning?',       'explore-analyze', 5),
+    n('ea-scripting', 'Scripting',                               'explore-analyze', 6),
+    n('ea-ccs',       'Cross-cluster search',                    'explore-analyze', 7),
+    n('ea-cps',       'Cross-project search',                    'explore-analyze', 8),
+    n('ea-ai',        'AI-powered features',                     'explore-analyze', 9),
+    n('ea-discover',  'Discover',                                'explore-analyze', 10),
+    n('ea-dashboards','Dashboards',                              'explore-analyze', 11),
+    n('ea-visualize', 'Panels and visualizations',               'explore-analyze', 12),
+    n('ea-find',      'Find and organize content',               'explore-analyze', 13),
+    n('ea-report',    'Reporting and sharing',                   'explore-analyze', 14),
+    n('ea-alerting',  'Alerting',                                'explore-analyze', 15),
+    n('ea-cases',     'Cases',                                   'explore-analyze', 16),
+    n('ea-workflows', 'Workflows',                               'explore-analyze', 17),
+    n('ea-numeral',   'Numeral formatting',                      'explore-analyze', 18),
+
+    // L2 — deploy-manage
+    n('dm-deploy',     'Deploy',                                              'deploy-manage', 0),
+    n('dm-arch',       'Distributed architecture',                            'deploy-manage', 1),
+    n('dm-prod',       'Production guidance',                                 'deploy-manage', 2),
+    n('dm-ref-arch',   'Reference architectures',                             'deploy-manage', 3),
+    n('dm-settings',   'Elastic Stack settings',                              'deploy-manage', 4),
+    n('dm-backup',     'Backup high availability and resilience tools',       'deploy-manage', 5),
+    n('dm-autoscaling','Autoscaling',                                         'deploy-manage', 6),
+    n('dm-cc',         'Cloud Connect',                                       'deploy-manage', 7),
+    n('dm-security',   'Security',                                            'deploy-manage', 8),
+    n('dm-users',      'Users and roles',                                     'deploy-manage', 9),
+    n('dm-spaces',     'Spaces',                                              'deploy-manage', 10),
+    n('dm-spaces-fleet','Using Spaces with Fleet',                            'deploy-manage', 11),
+    n('dm-apikeys',    'Elastic API keys',                                    'deploy-manage', 12),
+    n('dm-connectors', 'Connectors',                                          'deploy-manage', 13),
+    n('dm-remote',     'Remote clusters',                                     'deploy-manage', 14),
+    n('dm-monitor',    'Monitoring',                                          'deploy-manage', 15),
+    n('dm-reporting',  'Configure Kibana reporting',                          'deploy-manage', 16),
+    n('dm-cloud-org',  'Manage your Cloud organization',                      'deploy-manage', 17),
+    n('dm-license',    'Licenses and subscriptions',                          'deploy-manage', 18),
+    n('dm-maintenance','Maintenance',                                         'deploy-manage', 19),
+    n('dm-upgrade',    'Upgrade your deployment cluster or orchestrator',     'deploy-manage', 20),
+    n('dm-uninstall',  'Uninstall',                                           'deploy-manage', 21),
+
+    // L2 — cloud-account
+    n('ca-join',     'Join or leave an organization',       'cloud-account', 0),
+    n('ca-email',    'Update your email address',           'cloud-account', 1),
+    n('ca-password', 'Change your password',                'cloud-account', 2),
+    n('ca-login',    'Add a login method',                  'cloud-account', 3),
+    n('ca-mfa',      'Multifactor authentication',          'cloud-account', 4),
+    n('ca-dark',     'Use dark mode in Kibana',             'cloud-account', 5),
+    n('ca-contrast', 'Use high-contrast mode in Kibana',    'cloud-account', 6),
+
+    // L2 — troubleshoot
+    n('ts-es',     'Troubleshoot Elasticsearch',  'troubleshoot', 0),
+    n('ts-kib',    'Troubleshoot Kibana',          'troubleshoot', 1),
+    n('ts-obs',    'Troubleshoot Observability',   'troubleshoot', 2),
+    n('ts-sec',    'Troubleshoot Security',        'troubleshoot', 3),
+    n('ts-ingest', 'Troubleshoot ingestion tools', 'troubleshoot', 4),
+
+    // L2 — release-notes
+    n('rn-es',        'Elasticsearch release notes',                    'release-notes', 0),
+    n('rn-kib',       'Kibana release notes',                           'release-notes', 1),
+    n('rn-agent',     'Elastic Agent release notes',                    'release-notes', 2),
+    n('rn-fleet',     'Fleet Server release notes',                     'release-notes', 3),
+    n('rn-logstash',  'Logstash release notes',                         'release-notes', 4),
+    n('rn-beats',     'Beats release notes',                            'release-notes', 5),
+    n('rn-serverless','Elastic Cloud Serverless changelog',             'release-notes', 6),
+    n('rn-hosted',    'Elastic Cloud Hosted release notes',             'release-notes', 7),
+    n('rn-ece',       'Elastic Cloud Enterprise release notes',         'release-notes', 8),
+    n('rn-eck',       'Elastic Cloud on Kubernetes release notes',      'release-notes', 9),
+    n('rn-obs',       'Elastic Observability release notes',            'release-notes', 10),
+    n('rn-sec',       'Elastic Security release notes',                 'release-notes', 11),
+    n('rn-ecs',       'Elastic Common Schema (ECS) release notes',      'release-notes', 12),
+    n('rn-ecctl',     'Elastic Cloud Control (ECCTL) release notes',    'release-notes', 13),
+    n('rn-apm',       'Elastic APM release notes',                      'release-notes', 14),
+    n('rn-hadoop',    'Elasticsearch for Apache Hadoop release notes',  'release-notes', 15),
+
+    // L2 — reference
+    n('ref-es',          'Elasticsearch',                              'reference', 0),
+    n('ref-kib',         'Kibana',                                     'reference', 1),
+    n('ref-cloud',       'Cloud',                                      'reference', 2),
+    n('ref-sec',         'Elastic Security reference',                 'reference', 3),
+    n('ref-obs',         'Elastic Observability reference',            'reference', 4),
+    n('ref-ingest',      'Ingestion tools',                            'reference', 5),
+    n('ref-ecs',         'Elastic Common Schema (ECS) reference',      'reference', 6),
+    n('ref-ml',          'Machine learning',                           'reference', 7),
+    n('ref-searchui',    'Search UI',                                  'reference', 8),
+    n('ref-glossary',    'Glossary',                                   'reference', 9),
+    n('ref-agg',         'Aggregations',                               'reference', 10),
+    n('ref-apm-agents',  'APM agents',                                 'reference', 11),
+    n('ref-forwarder',   'Elastic Serverless Forwarder for AWS',       'reference', 12),
+    n('ref-beats',       'Beats',                                      'reference', 13),
+    n('ref-eck',         'Elastic Cloud on Kubernetes',                'reference', 14),
+    n('ref-ecctl',       'Elastic Cloud Control (ECCTL)',              'reference', 15),
+    n('ref-edot-col',    'Elastic Distribution of OpenTelemetry Collector', 'reference', 16),
+    n('ref-es-clients',  'Elasticsearch clients',                      'reference', 17),
+    n('ref-es-hadoop',   'Elasticsearch for Apache Hadoop',            'reference', 18),
+    n('ref-proc',        'Ingest processor reference',                 'reference', 19),
+    n('ref-fleet',       'Fleet and Elastic Agent overview',           'reference', 20),
+    n('ref-integrations','Elastic integrations',                       'reference', 21),
+    n('ref-logstash',    'Logstash',                                   'reference', 22),
+    n('ref-edot',        'Elastic Distributions of OpenTelemetry (EDOT)', 'reference', 23),
+    n('ref-query-lang',  'Query languages',                            'reference', 24),
+    n('ref-scripting',   'Scripting languages',                        'reference', 25),
+    n('ref-connectors',  'Content connectors',                         'reference', 26),
+    n('ref-text-analysis','Text analysis components',                  'reference', 27),
+
+    // L2 — extend
+    n('ext-kibana',     'Contribute to Kibana',      'extend', 0),
+    n('ext-logstash',   'Contribute to Logstash',    'extend', 1),
+    n('ext-beats',      'Contribute to Beats',       'extend', 2),
+    n('ext-es',         'Create Elasticsearch plugins','extend', 3),
+    n('ext-integration','Create an integration',     'extend', 4),
+
+    // L2 — contribute-docs
+    n('cd-web',     'Contribute on the web',                     'contribute-docs', 0),
+    n('cd-local',   'Contribute locally',                        'contribute-docs', 1),
+    n('cd-syntax',  'Syntax quick reference',                    'contribute-docs', 2),
+    n('cd-types',   'Elastic Docs content types',                'contribute-docs', 3),
+    n('cd-howto',   'How-to guides',                             'contribute-docs', 4),
+    n('cd-style',   'Technical writing style guide',             'contribute-docs', 5),
+    n('cd-tools',   'Documentation tools',                       'contribute-docs', 6),
+    n('cd-api',     'Contribute to Elastic API docs',            'contribute-docs', 7),
+    n('cd-asciidoc','Contribute to elastic.co/guide (Asciidoc)', 'contribute-docs', 8),
+    n('cd-vale',    'Elastic style guide for Vale',              'contribute-docs', 9),
+    n('cd-vscode',  'Elastic Docs Utilities (VS Code)',          'contribute-docs', 10),
+
+    // L3 — sol-es
+    n('sol-es.get-started','Get started with Elasticsearch', 'sol-es', 0),
+    n('sol-es.playground', 'Playground for RAG',             'sol-es', 1),
+    n('sol-es.query-rules','Query rules',                    'sol-es', 2),
+
+    // L3 — sol-obs
+    n('sol-obs.ai',         'AI for Observability',                                'sol-obs', 0),
+    n('sol-obs.apm',        'Application performance monitoring (APM)',             'sol-obs', 1),
+    n('sol-obs.applications','Application and service monitoring',                 'sol-obs', 2),
+    n('sol-obs.get-started','Get started with Elastic Observability',              'sol-obs', 3),
+    n('sol-obs.incident',   'Incident management',                                 'sol-obs', 4),
+    n('sol-obs.infra',      'Infrastructure and host monitoring',                  'sol-obs', 5),
+    n('sol-obs.logs',       'Log monitoring',                                      'sol-obs', 6),
+    n('sol-obs.streams',    'Streams',                                             'sol-obs', 7),
+    n('sol-obs.synthetics', 'Synthetic monitoring',                                'sol-obs', 8),
+    n('sol-obs.uptime',     'Uptime monitoring (deprecated)',                      'sol-obs', 9),
+
+    // L3 — sol-search
+    n('sol-search.get-started','Get started with search',           'sol-search', 0),
+    n('sol-search.ingest',     'Ingest for search use cases',       'sol-search', 1),
+    n('sol-search.querying',   'Build your search queries',         'sol-search', 2),
+    n('sol-search.rag',        'RAG',                               'sol-search', 3),
+    n('sol-search.ranking',    'Ranking and reranking',             'sol-search', 4),
+    n('sol-search.approaches', 'Search approaches',                 'sol-search', 5),
+    n('sol-search.site-or-app','Add search to your site or app',   'sol-search', 6),
+
+    // L3 — sol-sec
+    n('sol-sec.entity',         'Entity analytics',                               'sol-sec', 0),
+    n('sol-sec.ai',             'AI for security',                                'sol-sec', 1),
+    n('sol-sec.apis',           'Elastic Security APIs',                          'sol-sec', 2),
+    n('sol-sec.cloud',          'Cloud Security',                                 'sol-sec', 3),
+    n('sol-sec.defend-config',  'Configure endpoint protection with Elastic Defend','sol-sec', 4),
+    n('sol-sec.dashboards',     'Elastic Security dashboards',                    'sol-sec', 5),
+    n('sol-sec.detect',         'Detections and alerts',                          'sol-sec', 6),
+    n('sol-sec.get-started',    'Get started with Elastic Security',              'sol-sec', 7),
+    n('sol-sec.investigate',    'Investigation tools',                            'sol-sec', 8),
+    n('sol-sec.defend-manage',  'Manage Elastic Defend',                          'sol-sec', 9),
+
+    // L3 — md-store
+    n('md-store.aliases',     'Aliases',                        'md-store', 0),
+    n('md-store.streams',     'Data streams',                   'md-store', 1),
+    n('md-store.index-basics','Index basics',                   'md-store', 2),
+    n('md-store.cli',         'Manage data from the command line','md-store', 3),
+    n('md-store.mapping',     'Mapping',                        'md-store', 4),
+    n('md-store.templates',   'Templates',                      'md-store', 5),
+    n('md-store.text-analysis','Text analysis',                 'md-store', 6),
+
+    // L3 — md-ingest
+    n('md-ingest.sample-data','Sample data',            'md-ingest', 0),
+    n('md-ingest.transform',  'Transform and enrich data','md-ingest', 1),
+    n('md-ingest.upload',     'Upload data files',      'md-ingest', 2),
+
+    // L3 — md-lifecycle
+    n('md-lifecycle.curator', 'Elasticsearch Curator',           'md-lifecycle', 0),
+    n('md-lifecycle.stream',  'Data stream lifecycle',           'md-lifecycle', 1),
+    n('md-lifecycle.tiers',   'Data tiers: hot warm cold frozen','md-lifecycle', 2),
+    n('md-lifecycle.ilm',     'Index lifecycle management (ILM)','md-lifecycle', 3),
+    n('md-lifecycle.rollup',  'Rollup',                          'md-lifecycle', 4),
+
+    // L3 — md-migrate
+    n('md-migrate.min-downtime','Migrate data with minimal downtime',          'md-migrate', 0),
+    n('md-migrate.private-ca', 'Reindex from cluster using private CA',        'md-migrate', 1),
+    n('md-migrate.system',     'Migrate system indices',                        'md-migrate', 2),
+
+    // L3 — ea-ai
+    n('ea-ai.agent-builder',  'Agent builder',                    'ea-ai', 0),
+    n('ea-ai.agent-skills',   'AI agent skills for Elastic',      'ea-ai', 1),
+    n('ea-ai.elastic-builder','Elastic Agent Builder',             'ea-ai', 2),
+    n('ea-ai.llm-guides',     'LLM guides',                       'ea-ai', 3),
+    n('ea-ai.manage-access',  'Manage access to AI features',     'ea-ai', 4),
+
+    // L3 — ea-cases
+    n('ea-cases.attach',       'Attach objects to cases',   'ea-cases', 0),
+    n('ea-cases.configure',    'Configure case settings',   'ea-cases', 1),
+    n('ea-cases.create',       'Create cases',              'ea-cases', 2),
+    n('ea-cases.manage',       'Manage cases',              'ea-cases', 3),
+    n('ea-cases.search-share', 'Search and share cases',   'ea-cases', 4),
+
+    // L3 — ea-cps
+    n('ea-cps.link-projects','Link projects for cross-project search',       'ea-cps', 0),
+    n('ea-cps.routing',      'Using project routing to limit search scope',  'ea-cps', 1),
+    n('ea-cps.how-search',   'How search works in CPS',                      'ea-cps', 2),
+    n('ea-cps.tags',         'Using tags to control search',                 'ea-cps', 3),
+
+    // L3 — ea-dashboards
+    n('ea-dashboards.controls',   'Add filter controls',                              'ea-dashboards', 0),
+    n('ea-dashboards.arrange',    'Organize dashboard panels',                        'ea-dashboards', 1),
+    n('ea-dashboards.building',   'Building dashboards',                              'ea-dashboards', 2),
+    n('ea-dashboards.create',     'Create a dashboard',                               'ea-dashboards', 3),
+    n('ea-dashboards.tut-ecom',   'Tutorial: dashboard with time series charts',      'ea-dashboards', 4),
+    n('ea-dashboards.tut-web',    'Tutorial: dashboard to monitor website logs',      'ea-dashboards', 5),
+    n('ea-dashboards.drilldowns', 'Add drilldowns',                                   'ea-dashboards', 6),
+    n('ea-dashboards.duplicate',  'Duplicate a dashboard',                            'ea-dashboards', 7),
+    n('ea-dashboards.import',     'Import a dashboard',                               'ea-dashboards', 8),
+    n('ea-dashboards.managing',   'Managing dashboards',                              'ea-dashboards', 9),
+    n('ea-dashboards.sharing',    'Sharing dashboards',                               'ea-dashboards', 10),
+    n('ea-dashboards.using',      'Exploring dashboards',                             'ea-dashboards', 11),
+
+    // L3 — ea-discover
+    n('ea-discover.bg-search',   'Run queries in the background',      'ea-discover', 0),
+    n('ea-discover.get-started', 'Explore fields and data with Discover','ea-discover', 1),
+    n('ea-discover.relevance',   'Search for relevance',               'ea-discover', 2),
+    n('ea-discover.doc-explorer','Customize the Discover view',        'ea-discover', 3),
+    n('ea-discover.patterns',    'Run a pattern analysis on log data', 'ea-discover', 4),
+    n('ea-discover.save',        'Save a search for reuse',            'ea-discover', 5),
+    n('ea-discover.esql',        'Using ES|QL',                        'ea-discover', 6),
+
+    // L3 — ea-inference
+    n('ea-inference.eis','Elastic Inference Service', 'ea-inference', 0),
+    n('ea-inference.api','Inference integrations',    'ea-inference', 1),
+
+    // L3 — ea-find
+    n('ea-find.data-views',  'Data views',         'ea-find', 0),
+    n('ea-find.files',       'Files',              'ea-find', 1),
+    n('ea-find.apps-objects','Find apps and objects','ea-find', 2),
+    n('ea-find.reports',     'Reports',            'ea-find', 3),
+    n('ea-find.saved-objects','Saved objects',     'ea-find', 4),
+    n('ea-find.tags',        'Tags',               'ea-find', 5),
+
+    // L3 — ea-ml
+    n('ea-ml.anomaly','Anomaly detection',    'ea-ml', 0),
+    n('ea-ml.dfa',    'Data frame analytics', 'ea-ml', 1),
+
+    // L3 — ea-query
+    n('ea-query.filtering','Filtering in Kibana', 'ea-query', 0),
+    n('ea-query.languages','Query languages',     'ea-query', 1),
+    n('ea-query.tools',    'Query tools',         'ea-query', 2),
+
+    // L3 — ea-report
+    n('ea-report.automate','Automatically generate reports', 'ea-report', 0),
+
+    // L3 — ea-scripting
+    n('ea-scripting.engine',     'Implementing custom scripting language','ea-scripting', 0),
+    n('ea-scripting.expressions','Lucene expressions language',           'ea-scripting', 1),
+    n('ea-scripting.painless',   'Introduction to Painless',              'ea-scripting', 2),
+
+    // L3 — ea-transforms
+    n('ea-transforms.ecom',        'Tutorial: Transforming eCommerce sample data','ea-transforms', 0),
+    n('ea-transforms.alerts',      'Generating alerts for transforms',             'ea-transforms', 1),
+    n('ea-transforms.api',         'Transforms API quick reference',               'ea-transforms', 2),
+    n('ea-transforms.checkpoints', 'How checkpoints work',                         'ea-transforms', 3),
+    n('ea-transforms.examples',    'Transforms examples',                          'ea-transforms', 4),
+    n('ea-transforms.limits',      'Transforms limitations',                       'ea-transforms', 5),
+    n('ea-transforms.overview',    'Transforms overview',                          'ea-transforms', 6),
+    n('ea-transforms.painless',    'Painless examples',                            'ea-transforms', 7),
+    n('ea-transforms.scale',       'Transforms at scale',                          'ea-transforms', 8),
+    n('ea-transforms.setup',       'Setup',                                        'ea-transforms', 9),
+    n('ea-transforms.usage',       'When to use transforms',                       'ea-transforms', 10),
+
+    // L3 — ea-visualize
+    n('ea-visualize.alerts', 'Alert panels',                    'ea-visualize', 0),
+    n('ea-visualize.vega',   'Custom visualizations with Vega', 'ea-visualize', 1),
+    n('ea-visualize.image',  'Image panels',                    'ea-visualize', 2),
+    n('ea-visualize.legacy', 'Legacy editors',                  'ea-visualize', 3),
+    n('ea-visualize.lens',   'Lens',                            'ea-visualize', 4),
+    n('ea-visualize.links',  'Link panels',                     'ea-visualize', 5),
+    n('ea-visualize.maps',   'Maps',                            'ea-visualize', 6),
+    n('ea-visualize.text',   'Text panels',                     'ea-visualize', 7),
+
+    // L3 — ea-workflows
+    n('ea-workflows.author',     'Author workflows',              'ea-workflows', 0),
+    n('ea-workflows.data',       'Data and error handling',       'ea-workflows', 1),
+    n('ea-workflows.get-started','Get started with workflows',    'ea-workflows', 2),
+    n('ea-workflows.steps',      'Steps',                         'ea-workflows', 3),
+    n('ea-workflows.triggers',   'Triggers',                      'ea-workflows', 4),
+
+    // L3 — dm-apikeys
+    n('dm-apikeys.cloud',     'Elastic Cloud API keys',               'dm-apikeys', 0),
+    n('dm-apikeys.ece',       'Elastic Cloud Enterprise API keys',    'dm-apikeys', 1),
+    n('dm-apikeys.es',        'Elasticsearch API keys',               'dm-apikeys', 2),
+    n('dm-apikeys.serverless','Serverless project API keys',          'dm-apikeys', 3),
+
+    // L3 — dm-autoscaling
+    n('dm-auto.deciders', 'Autoscaling deciders',      'dm-autoscaling', 0),
+    n('dm-auto.ece-ech',  'Autoscaling in ECE and ECH','dm-autoscaling', 1),
+    n('dm-auto.eck',      'Autoscaling in ECK',         'dm-autoscaling', 2),
+    n('dm-auto.models',   'Trained model autoscaling',  'dm-autoscaling', 3),
+
+    // L3 — dm-cloud-org
+    n('dm-cloud-org.billing','Billing',                              'dm-cloud-org', 0),
+    n('dm-cloud-org.emails', 'Operational emails',                   'dm-cloud-org', 1),
+    n('dm-cloud-org.status', 'Service status',                       'dm-cloud-org', 2),
+    n('dm-cloud-org.tools',  'Tools and APIs for your Cloud organization','dm-cloud-org', 3),
+
+    // L3 — dm-deploy
+    n('dm-deploy.ece',    'Elastic Cloud Enterprise',      'dm-deploy', 0),
+    n('dm-deploy.eck',    'Elastic Cloud on Kubernetes',   'dm-deploy', 1),
+    n('dm-deploy.compare','Detailed deployment comparison','dm-deploy', 2),
+    n('dm-deploy.cloud',  'Elastic Cloud',                 'dm-deploy', 3),
+    n('dm-deploy.self',   'Self-managed cluster',          'dm-deploy', 4),
+
+    // L3 — dm-arch
+    n('dm-arch.clusters',    'Clusters nodes and shards',               'dm-arch', 0),
+    n('dm-arch.discovery',   'Discovery and cluster formation',         'dm-arch', 1),
+    n('dm-arch.kib-tasks',   'Kibana task management',                  'dm-arch', 2),
+    n('dm-arch.rw-docs',     'Reading and writing documents',           'dm-arch', 3),
+    n('dm-arch.shards',      'Shard allocation relocation and recovery','dm-arch', 4),
+    n('dm-arch.shard-cache', 'The shard request cache',                 'dm-arch', 5),
+
+    // L3 — dm-license
+    n('dm-license.ece', 'Manage your license in ECE',         'dm-license', 0),
+    n('dm-license.eck', 'Manage your license in ECK',         'dm-license', 1),
+    n('dm-license.self','Manage your license in self-managed','dm-license', 2),
+
+    // L3 — dm-maintenance
+    n('dm-maint.nodes',    'Add and remove Elasticsearch nodes','dm-maintenance', 0),
+    n('dm-maint.ece',      'ECE maintenance',                   'dm-maintenance', 1),
+    n('dm-maint.routing',  'Start and stop routing requests',   'dm-maintenance', 2),
+    n('dm-maint.services', 'Start and stop services',           'dm-maintenance', 3),
+
+    // L3 — dm-monitor
+    n('dm-mon.cloud-metrics','Performance metrics on Elastic Cloud',       'dm-monitor', 0),
+    n('dm-mon.autoops',      'AutoOps',                                    'dm-monitor', 1),
+    n('dm-mon.autoops-vs',   'AutoOps and Stack Monitoring comparison',    'dm-monitor', 2),
+    n('dm-mon.cloud-health', 'Cloud deployment health and performance',    'dm-monitor', 3),
+    n('dm-mon.memory',       'JVM memory pressure indicator',              'dm-monitor', 4),
+    n('dm-mon.task-manager', 'Kibana task manager health monitoring',      'dm-monitor', 5),
+    n('dm-mon.logging',      'Logging',                                    'dm-monitor', 6),
+    n('dm-mon.orchestrators','Monitoring orchestrators',                   'dm-monitor', 7),
+    n('dm-mon.stack',        'Stack monitoring',                           'dm-monitor', 8),
+
+    // L3 — dm-prod
+    n('dm-prod.es', 'Run Elasticsearch in production','dm-prod', 0),
+    n('dm-prod.kib','Run Kibana in production',       'dm-prod', 1),
+
+    // L3 — dm-ref-arch
+    n('dm-ref-arch.hot-frozen','Hot/Frozen - High Availability','dm-ref-arch', 0),
+
+    // L3 — dm-remote
+    n('dm-remote.modes',   'Remote cluster connection modes',            'dm-remote', 0),
+    n('dm-remote.ech',     'Remote clusters on Elastic Cloud Hosted',    'dm-remote', 1),
+    n('dm-remote.ece',     'Remote clusters on Elastic Cloud Enterprise','dm-remote', 2),
+    n('dm-remote.eck',     'Remote clusters on ECK',                     'dm-remote', 3),
+    n('dm-remote.self',    'Remote clusters on self-managed',            'dm-remote', 4),
+    n('dm-remote.security','Remote cluster security models',             'dm-remote', 5),
+
+    // L3 — dm-security
+    n('dm-sec.data',           'Encrypt your deployment data',                       'dm-security', 0),
+    n('dm-sec.static-ips',     'Elastic Cloud Static IPs',                           'dm-security', 1),
+    n('dm-sec.cipher',         'Enabling cipher suites for stronger encryption',     'dm-security', 2),
+    n('dm-sec.cmek',           'Use a customer-managed encryption key',              'dm-security', 3),
+    n('dm-sec.http-clients',   'Securing HTTP client applications',                  'dm-security', 4),
+    n('dm-sec.ip-basic',       'Manage IP filtering in ECK and self-managed',        'dm-security', 5),
+    n('dm-sec.ip-cloud',       'Manage IP filters in ECH or Serverless',             'dm-security', 6),
+    n('dm-sec.k8s-https',      'Manage HTTP certificates on ECK',                   'dm-security', 7),
+    n('dm-sec.k8s-network',    'Kubernetes network policies',                        'dm-security', 8),
+    n('dm-sec.k8s-settings',   'Secure settings on ECK',                             'dm-security', 9),
+    n('dm-sec.k8s-transport',  'Manage transport certificates on ECK',               'dm-security', 10),
+    n('dm-sec.kib-es-mtls',    'Mutual TLS between Kibana and Elasticsearch',        'dm-security', 11),
+    n('dm-sec.kib-sessions',   'Kibana session management',                          'dm-security', 12),
+    n('dm-sec.limits',         'Security limitations',                               'dm-security', 13),
+    n('dm-sec.logging',        'Security logging',                                   'dm-security', 14),
+    n('dm-sec.network',        'Network security',                                   'dm-security', 15),
+    n('dm-sec.private-conn',   'Private connectivity',                               'dm-security', 16),
+    n('dm-sec.integrations',   'Secure other Elastic Stack components',              'dm-security', 17),
+    n('dm-sec.cluster-comms',  'TLS encryption for cluster communications',          'dm-security', 18),
+    n('dm-sec.saved-objects',  'Secure Kibana saved objects',                        'dm-security', 19),
+    n('dm-sec.secure-settings','Secure your settings',                               'dm-security', 20),
+    n('dm-sec.eck-install',    'Secure your ECK orchestrator',                       'dm-security', 21),
+    n('dm-sec.ece-install',    'Secure your ECE installation',                       'dm-security', 22),
+    n('dm-sec.self-setup',     'Set up security in self-managed',                    'dm-security', 23),
+
+    // L3 — dm-backup
+    n('dm-backup.ccr',     'Cross-cluster replication','dm-backup', 0),
+    n('dm-backup.snapshot','Snapshot and restore',     'dm-backup', 1),
+
+    // L3 — dm-uninstall
+    n('dm-uninstall.ece','Uninstall Elastic Cloud Enterprise',   'dm-uninstall', 0),
+    n('dm-uninstall.eck','Uninstall Elastic Cloud on Kubernetes','dm-uninstall', 1),
+
+    // L3 — dm-upgrade
+    n('dm-upgrade.cluster', 'Upgrade your deployment or cluster','dm-upgrade', 0),
+    n('dm-upgrade.ingest',  'Upgrade your ingest components',    'dm-upgrade', 1),
+    n('dm-upgrade.orch',    'Upgrade your orchestrator',         'dm-upgrade', 2),
+    n('dm-upgrade.plan',    'Plan your upgrade',                 'dm-upgrade', 3),
+    n('dm-upgrade.prepare', 'Prepare to upgrade',               'dm-upgrade', 4),
+
+    // L3 — dm-users
+    n('dm-users.ece',        'Elastic Cloud Enterprise orchestrator users','dm-users', 0),
+    n('dm-users.cloud-org',  'Cloud organization users',                  'dm-users', 1),
+    n('dm-users.cluster',    'Cluster or deployment users',               'dm-users', 2),
+    n('dm-users.serverless', 'Serverless project custom roles',           'dm-users', 3),
+
+    // L3 — ts-es
+    n('ts-es.repository',    'Troubleshoot broken repositories',             'ts-es', 0),
+    n('ts-es.add-tier',      'Add a preferred data tier',                    'ts-es', 1),
+    n('ts-es.cluster-alloc', 'Allow cluster-wide shard allocation',          'ts-es', 2),
+    n('ts-es.index-alloc',   'Allow index shard allocation',                 'ts-es', 3),
+    n('ts-es.alloc-api',     'Using the cluster allocation API',             'ts-es', 4),
+    n('ts-es.corruption',    'Troubleshoot data corruption',                 'ts-es', 5),
+    n('ts-es.discovery',     'Troubleshoot discovery',                       'ts-es', 6),
+    n('ts-es.file-recovery', 'File-based access recovery',                   'ts-es', 7),
+    n('ts-es.common-issues', 'Fix common cluster issues',                    'ts-es', 8),
+    n('ts-es.data-disk',     'Fix data nodes out of disk',                   'ts-es', 9),
+    n('ts-es.master-disk',   'Fix master nodes out of disk',                 'ts-es', 10),
+    n('ts-es.other-disk',    'Fix other role nodes out of disk',             'ts-es', 11),
+    n('ts-es.watermark',     'Watermark errors',                             'ts-es', 12),
+    n('ts-es.cluster-shards','Total shards per node has been reached',       'ts-es', 13),
+    n('ts-es.index-shards',  'Total shards for an index exceeded',           'ts-es', 14),
+    n('ts-es.tier-capacity', 'Not enough nodes to allocate shard replicas',  'ts-es', 15),
+    n('ts-es.ilm',           'Fix index lifecycle management errors',        'ts-es', 16),
+    n('ts-es.monitoring',    'Troubleshoot monitoring',                      'ts-es', 17),
+    n('ts-es.remote',        'Troubleshoot remote clusters',                 'ts-es', 18),
+    n('ts-es.snapshots',     'Fix repeated snapshot policy failures',        'ts-es', 19),
+    n('ts-es.restore',       'Restore from snapshot',                        'ts-es', 20),
+    n('ts-es.ilm-snaps',     'Troubleshoot snapshot and ILM',               'ts-es', 21),
+    n('ts-es.transforms',    'Troubleshoot transforms',                      'ts-es', 22),
+    n('ts-es.pipelines',     'Troubleshoot ingest pipelines',               'ts-es', 23),
+    n('ts-es.tiers-migration','Troubleshoot incomplete migration to data tiers','ts-es', 24),
+    n('ts-es.searches',      'Troubleshoot searches',                        'ts-es', 25),
+    n('ts-es.shard-capacity','Troubleshoot shard capacity health issues',    'ts-es', 26),
+    n('ts-es.unbalanced',    'Troubleshoot an unbalanced cluster',           'ts-es', 27),
+    n('ts-es.unstable',      'Troubleshoot an unstable cluster',             'ts-es', 28),
+    n('ts-es.watcher',       'Troubleshoot Watcher',                         'ts-es', 29),
+
+    // L3 — ts-ingest
+    n('ts-ingest.beats',    'Beats logging plugin',                        'ts-ingest', 0),
+    n('ts-ingest.forwarder','Troubleshoot Elastic Serverless Forwarder',   'ts-ingest', 1),
+    n('ts-ingest.fleet',    'Troubleshoot Fleet',                          'ts-ingest', 2),
+    n('ts-ingest.logstash', 'Troubleshoot Logstash',                       'ts-ingest', 3),
+    n('ts-ingest.otel',     'Troubleshoot EDOT',                           'ts-ingest', 4),
+
+    // L3 — ts-kib
+    n('ts-kib.access',      'Check Kibana server status',                  'ts-kib', 0),
+    n('ts-kib.alerts',      'Troubleshoot Kibana alerts',                  'ts-kib', 1),
+    n('ts-kib.diagnostics', 'Capture Kibana diagnostics',                  'ts-kib', 2),
+    n('ts-kib.not-ready',   'Error: Kibana server is not ready yet',       'ts-kib', 3),
+    n('ts-kib.graph',       'Troubleshoot graph analytics',                'ts-kib', 4),
+    n('ts-kib.maps',        'Troubleshoot Kibana Maps',                    'ts-kib', 5),
+    n('ts-kib.migration',   'Troubleshoot Kibana migration and upgrades',  'ts-kib', 6),
+    n('ts-kib.monitoring',  'Troubleshoot Kibana monitoring',              'ts-kib', 7),
+    n('ts-kib.reporting',   'Troubleshoot Kibana reporting',               'ts-kib', 8),
+    n('ts-kib.task-manager','Troubleshoot Kibana Task Manager',            'ts-kib', 9),
+    n('ts-kib.trace-query', 'Trace an Elasticsearch query in Kibana',      'ts-kib', 10),
+    n('ts-kib.server-logs', 'Using Kibana server logs',                    'ts-kib', 11),
+
+    // L3 — ts-obs
+    n('ts-obs.explore','Explore data',   'ts-obs', 0),
+    n('ts-obs.inspect','Inspect',        'ts-obs', 1),
+
+    // L3 — ts-sec
+    n('ts-sec.agentless',       'Troubleshoot agentless integrations','ts-sec', 0),
+    n('ts-sec.detection-rules', 'Troubleshoot detection rules',       'ts-sec', 1),
+    n('ts-sec.defend',          'Troubleshoot Elastic Defend',        'ts-sec', 2),
+    n('ts-sec.ioc',             'Troubleshoot indicators of compromise','ts-sec', 3),
+
+    // L3 — rn-ece
+    n('rn-ece.breaking','Elastic Cloud Enterprise breaking changes','rn-ece', 0),
+
+    // L3 — rn-agent
+    n('rn-agent.known-issues','Elastic Agent known issues','rn-agent', 0),
+
+    // L3 — rn-logstash
+    n('rn-logstash.deprecations','Logstash deprecations','rn-logstash', 0),
+
+    // L3 — ref-forwarder
+    n('ref-forwarder.deploy','Deploy Elastic Serverless Forwarder',                  'ref-forwarder', 0),
+    n('ref-forwarder.config','Configuration options for Elastic Serverless Forwarder','ref-forwarder', 1),
+
+    // L3 — ref-beats
+    n('ref-beats.auditbeat', 'Auditbeat',   'ref-beats', 0),
+    n('ref-beats.filebeat',  'Filebeat',    'ref-beats', 1),
+    n('ref-beats.heartbeat', 'Heartbeat',   'ref-beats', 2),
+    n('ref-beats.libbeat',   'Libbeat',     'ref-beats', 3),
+    n('ref-beats.metricbeat','Metricbeat',  'ref-beats', 4),
+    n('ref-beats.packetbeat','Packetbeat',  'ref-beats', 5),
+    n('ref-beats.winlogbeat','Winlogbeat',  'ref-beats', 6),
+
+    // L3 — ref-eck
+    n('ref-eck.api',         'ECK API Reference',            'ref-eck', 0),
+    n('ref-eck.config-flags','ECK configuration flags',      'ref-eck', 1),
+    n('ref-eck.third-party', 'Third-party dependencies',     'ref-eck', 2),
+    n('ref-eck.upgrade',     'Elasticsearch upgrade predicates','ref-eck', 3),
+
+    // L3 — ref-ecs
+    n('ref-ecs.getting-started','Getting started',              'ref-ecs', 0),
+    n('ref-ecs.guidelines',     'Guidelines and best practices','ref-ecs', 1),
+
+    // L3 — ref-edot-col
+    n('ref-edot-col.components','Components included in the EDOT Collector','ref-edot-col', 0),
+    n('ref-edot-col.config',    'EDOT Collector configuration',              'ref-edot-col', 1),
+    n('ref-edot-col.modes',     'EDOT Collector deployment modes',           'ref-edot-col', 2),
+
+    // L3 — ref-es-hadoop
+    n('ref-es-hadoop.license',   'Elasticsearch for Apache Hadoop license',  'ref-es-hadoop', 0),
+    n('ref-es-hadoop.resources', 'Elasticsearch for Apache Hadoop resources','ref-es-hadoop', 1),
+
+    // L3 — ref-kib
+    n('ref-kib.advanced-settings', 'Advanced settings',              'ref-kib', 0),
+    n('ref-kib.audit-events',      'Audit events',                   'ref-kib', 1),
+    n('ref-kib.commands',          'Commands',                       'ref-kib', 2),
+    n('ref-kib.config',            'Configuration reference',        'ref-kib', 3),
+    n('ref-kib.connectors',        'Connectors reference',           'ref-kib', 4),
+    n('ref-kib.plugins',           'Kibana plugins',                 'ref-kib', 5),
+    n('ref-kib.accessibility',     'Accessibility statement',        'ref-kib', 6),
+    n('ref-kib.case-analytics',    'Case analytics indices schema',  'ref-kib', 7),
+
+    // L3 — ref-cloud
+    n('ref-cloud.hosted', 'Elastic Cloud Hosted',    'ref-cloud', 0),
+    n('ref-cloud.ece',    'Elastic Cloud Enterprise', 'ref-cloud', 1),
+
+    // L3 — ref-es
+    n('ref-es.plugins',            'Elasticsearch plugins',     'ref-es', 0),
+    n('ref-es.rest-apis',          'REST APIs',                 'ref-es', 1),
+    n('ref-es.command-line-tools', 'Command-line tools',        'ref-es', 2),
+    n('ref-es.config',             'Configuration reference',   'ref-es', 3),
+    n('ref-es.audit-events',       'Audit events',              'ref-es', 4),
+    n('ref-es.ilm-actions',        'Index lifecycle management actions', 'ref-es', 5),
+    n('ref-es.index-settings',     'Index settings',            'ref-es', 6),
+    n('ref-es.jvm-settings',       'JVM settings',              'ref-es', 7),
+    n('ref-es.mapping-reference',  'Mapping reference',         'ref-es', 8),
+    n('ref-es.roles',              'Roles',                     'ref-es', 9),
+    n('ref-es.security-privileges','Security privileges',       'ref-es', 10),
+
+    // L3 — ref-agg
+    n('ref-agg.bucket',   'Bucket aggregations',   'ref-agg', 0),
+    n('ref-agg.metrics',  'Metrics aggregations',  'ref-agg', 1),
+    n('ref-agg.pipeline', 'Pipeline aggregations', 'ref-agg', 2),
+
+    // L3 — ref-apm-agents
+    n('ref-apm.dotnet', '.NET agent',              'ref-apm-agents', 0),
+    n('ref-apm.go',     'Go agent',                'ref-apm-agents', 1),
+    n('ref-apm.java',   'Java agent',              'ref-apm-agents', 2),
+    n('ref-apm.nodejs', 'Node.js agent',           'ref-apm-agents', 3),
+    n('ref-apm.php',    'PHP agent',               'ref-apm-agents', 4),
+    n('ref-apm.python', 'Python agent',            'ref-apm-agents', 5),
+    n('ref-apm.ruby',   'Ruby agent',              'ref-apm-agents', 6),
+    n('ref-apm.rum-js', 'RUM JavaScript agent',   'ref-apm-agents', 7),
+
+    // L3 — ref-proc
+    n('ref-proc.grok','Grok processor','ref-proc', 0),
+
+    // L3 — ref-fleet
+    n('ref-fleet.policy',     'Elastic Agent policies',                    'ref-fleet', 0),
+    n('ref-fleet.air-gapped', 'Run Elastic Agents in air-gapped environments','ref-fleet', 1),
+    n('ref-fleet.streams',    'Elastic Agent data streams',                'ref-fleet', 2),
+    n('ref-fleet.serverless', 'Fleet restrictions for Serverless',         'ref-fleet', 3),
+    n('ref-fleet.server',     'What is Fleet Server?',                     'ref-fleet', 4),
+    n('ref-fleet.install',    'Install Elastic Agents',                    'ref-fleet', 5),
+
+    // L3 — ref-integrations
+    n('ref-integrations.aws',  'AWS Integration',       'ref-integrations', 0),
+    n('ref-integrations.azure','Azure Logs Integration','ref-integrations', 1),
+    n('ref-integrations.gcp',  'Google Cloud',          'ref-integrations', 2),
+
+    // L3 — ref-logstash
+    n('ref-logstash.plugins','Logstash plugins','ref-logstash', 0),
+
+    // L3 — ref-ml
+    n('ref-ml.functions',       'Function reference for machine learning','ref-ml', 0),
+    n('ref-ml.anomaly-configs', 'Anomaly detection job wizards',          'ref-ml', 1),
+
+    // L3 — ref-obs
+    n('ref-obs.fields','Fields and object schemas for Observability','ref-obs', 0),
+
+    // L3 — ref-edot
+    n('ref-edot.compat',   'EDOT compatibility and support','ref-edot', 0),
+    n('ref-edot.forwarder','EDOT Cloud Forwarder',          'ref-edot', 1),
+    n('ref-edot.sdks',     'EDOT SDKs',                    'ref-edot', 2),
+
+    // L3 — ref-query-lang
+    n('ref-ql.eql',     'EQL search',                 'ref-query-lang', 0),
+    n('ref-ql.esql',    'ES|QL reference',             'ref-query-lang', 1),
+    n('ref-ql.kql',     'Kibana Query Language',       'ref-query-lang', 2),
+    n('ref-ql.querydsl','Query DSL',                   'ref-query-lang', 3),
+    n('ref-ql.sql',     'SQL overview',                'ref-query-lang', 4),
+
+    // L3 — ref-connectors
+    n('ref-conn.reference',        'Connectors references',             'ref-connectors', 0),
+    n('ref-conn.dls',              'Document level security',           'ref-connectors', 1),
+    n('ref-conn.azure-blob',       'Azure Blob Storage connector',      'ref-connectors', 2),
+    n('ref-conn.box',              'Box connector',                     'ref-connectors', 3),
+    n('ref-conn.confluence',       'Confluence connector',              'ref-connectors', 4),
+    n('ref-conn.dropbox',          'Dropbox connector',                 'ref-connectors', 5),
+    n('ref-conn.github',           'GitHub connector',                  'ref-connectors', 6),
+    n('ref-conn.gmail',            'Gmail connector',                   'ref-connectors', 7),
+    n('ref-conn.google-cloud',     'Google Cloud Storage connector',    'ref-connectors', 8),
+    n('ref-conn.google-drive',     'Google Drive connector',            'ref-connectors', 9),
+    n('ref-conn.graphql',          'GraphQL connector',                 'ref-connectors', 10),
+    n('ref-conn.jira',             'Jira connector',                    'ref-connectors', 11),
+    n('ref-conn.mongodb',          'MongoDB connector',                 'ref-connectors', 12),
+    n('ref-conn.ms-sql',           'Microsoft SQL connector',           'ref-connectors', 13),
+    n('ref-conn.mysql',            'MySQL connector',                   'ref-connectors', 14),
+    n('ref-conn.network-drive',    'Network drive connector',           'ref-connectors', 15),
+    n('ref-conn.notion',           'Notion connector',                  'ref-connectors', 16),
+    n('ref-conn.onedrive',         'OneDrive connector',                'ref-connectors', 17),
+    n('ref-conn.oracle',           'Oracle connector',                  'ref-connectors', 18),
+    n('ref-conn.outlook',          'Outlook connector',                 'ref-connectors', 19),
+    n('ref-conn.postgresql',       'PostgreSQL connector',              'ref-connectors', 20),
+    n('ref-conn.redis',            'Redis connector',                   'ref-connectors', 21),
+    n('ref-conn.docker',           'Running from Docker',               'ref-connectors', 22),
+    n('ref-conn.source',           'Running from source code',          'ref-connectors', 23),
+    n('ref-conn.s3',               'S3 connector',                      'ref-connectors', 24),
+    n('ref-conn.salesforce',       'Salesforce connector',              'ref-connectors', 25),
+    n('ref-conn.servicenow',       'ServiceNow connector',              'ref-connectors', 26),
+    n('ref-conn.sharepoint',       'SharePoint Server connector',       'ref-connectors', 27),
+    n('ref-conn.sharepoint-online','SharePoint Online connector',       'ref-connectors', 28),
+    n('ref-conn.slack',            'Slack connector',                   'ref-connectors', 29),
+    n('ref-conn.teams',            'Microsoft Teams connector',         'ref-connectors', 30),
+    n('ref-conn.zoom',             'Zoom connector',                    'ref-connectors', 31),
+    n('ref-conn.self-managed',     'Self-managed connectors',           'ref-connectors', 32),
+
+    // L3 — ref-searchui
+    n('ref-sui.vue',          'Using with Vue.js',                 'ref-searchui', 0),
+    n('ref-sui.app-search',   'App Search Connector',              'ref-searchui', 1),
+    n('ref-sui.es-connector', 'Elasticsearch Connector',           'ref-searchui', 2),
+    n('ref-sui.site-search',  'Site Search Connector',             'ref-searchui', 3),
+    n('ref-sui.workplace',    'Workplace Search Connector',        'ref-searchui', 4),
+    n('ref-sui.actions',      'Actions',                           'ref-searchui', 5),
+    n('ref-sui.config',       'Configuration',                     'ref-searchui', 6),
+    n('ref-sui.core-api',     'Core API',                          'ref-searchui', 7),
+    n('ref-sui.analytics',    'Analytics Plugin',                  'ref-searchui', 8),
+    n('ref-sui.state',        'State',                             'ref-searchui', 9),
+    n('ref-sui.error-boundary','ErrorBoundary',                    'ref-searchui', 10),
+    n('ref-sui.facet',        'Facet',                             'ref-searchui', 11),
+    n('ref-sui.paging',       'Paging',                            'ref-searchui', 12),
+    n('ref-sui.paging-info',  'PagingInfo',                        'ref-searchui', 13),
+    n('ref-sui.result',       'Result',                            'ref-searchui', 14),
+    n('ref-sui.results',      'Results',                           'ref-searchui', 15),
+    n('ref-sui.rpp',          'ResultsPerPage',                    'ref-searchui', 16),
+    n('ref-sui.search-box',   'SearchBox',                         'ref-searchui', 17),
+    n('ref-sui.sorting',      'Sorting',                           'ref-searchui', 18),
+    n('ref-sui.provider',     'SearchProvider',                    'ref-searchui', 19),
+    n('ref-sui.use-search',   'useSearch hook',                    'ref-searchui', 20),
+    n('ref-sui.with-search',  'WithSearch',                        'ref-searchui', 21),
+    n('ref-sui.architecture', 'Architecture',                      'ref-searchui', 22),
+    n('ref-sui.styles',       'Customizing Styles and HTML',       'ref-searchui', 23),
+    n('ref-sui.ecommerce',    'E-commerce overview',               'ref-searchui', 24),
+    n('ref-sui.search-bar',   'Adding search bar to header',       'ref-searchui', 25),
+    n('ref-sui.performance',  'Analyzing performance',             'ref-searchui', 26),
+    n('ref-sui.custom-conn',  'Building a custom connector',       'ref-searchui', 27),
+    n('ref-sui.behavior',     'Changing component behavior',       'ref-searchui', 28),
+    n('ref-sui.facets-cond',  'Conditional Facets',                'ref-searchui', 29),
+    n('ref-sui.debugging',    'Debugging',                         'ref-searchui', 30),
+    n('ref-sui.nextjs',       'NextJS Integration',                'ref-searchui', 31),
+    n('ref-sui.sayt',         'Using search-as-you-type',          'ref-searchui', 32),
+    n('ref-sui.known-issues', 'Search UI known issues',            'ref-searchui', 33),
+    n('ref-sui.autocomplete', 'Autocomplete',                      'ref-searchui', 34),
+    n('ref-sui.carousels',    'Product Carousels',                 'ref-searchui', 35),
+    n('ref-sui.category',     'Category Page',                     'ref-searchui', 36),
+    n('ref-sui.product',      'Product Detail Page',               'ref-searchui', 37),
+    n('ref-sui.search-page',  'Search Page',                       'ref-searchui', 38),
+    n('ref-sui.tut-app-search','Tutorial: App Search',             'ref-searchui', 39),
+    n('ref-sui.tut-es',       'Tutorial: Elasticsearch',           'ref-searchui', 40),
+    n('ref-sui.tut-prod',     'Using in Production',               'ref-searchui', 41),
+    n('ref-sui.tut-workplace','Tutorial: Workplace Search',        'ref-searchui', 42),
+
+    // L3 — ref-sec
+    n('ref-sec.endpoint','Endpoint command reference',             'ref-sec', 0),
+    n('ref-sec.fields',  'Fields and object schemas for Security', 'ref-sec', 1),
+    n('ref-sec.prebuilt','Prebuilt detection rules reference',     'ref-sec', 2),
+
+    // L3 — ref-text-analysis
+    n('ref-ta.analyzers',    'Analyzer reference',          'ref-text-analysis', 0),
+    n('ref-ta.char-filters', 'Character filter reference',  'ref-text-analysis', 1),
+    n('ref-ta.normalizers',  'Normalizers',                 'ref-text-analysis', 2),
+    n('ref-ta.token-filters','Token filter reference',      'ref-text-analysis', 3),
+    n('ref-ta.tokenizers',   'Tokenizer reference',         'ref-text-analysis', 4),
+
+    // L3 — ext-beats
+    n('ext-beats.pr-review','Pull request review guidelines','ext-beats', 0),
+    n('ext-beats.testing',  'Testing',                       'ext-beats', 1),
+
+    // L3 — ext-integration
+    n('ext-int.build',   'Build an integration',     'ext-integration', 0),
+    n('ext-int.otel',    'OTel Input Packages',       'ext-integration', 1),
+    n('ext-int.spec',    'Package specification',     'ext-integration', 2),
+    n('ext-int.testing', 'Testing and validation',    'ext-integration', 3),
+    n('ext-int.what-is', 'What is an integration?',  'ext-integration', 4),
+
+    // L3 — ext-kibana
+    n('ext-kib.advanced',       'Advanced',                     'ext-kibana', 0),
+    n('ext-kib.contributing',   'Contributing',                 'ext-kibana', 1),
+    n('ext-kib.deps',           'List of dependencies',         'ext-kibana', 2),
+    n('ext-kib.best-practices', 'Best practices',               'ext-kibana', 3),
+    n('ext-kib.getting-started','Getting started',              'ext-kibana', 4),
+    n('ext-kib.telemetry',      'Development Telemetry',        'ext-kibana', 5),
+    n('ext-kib.ext-plugins',    'External plugin development',  'ext-kibana', 6),
+    n('ext-kib.architecture',   'Architecture',                 'ext-kibana', 7),
+    n('ext-kib.plugin-list',    'List of Kibana plugins',       'ext-kibana', 8),
+
+    // L3 — ext-logstash
+    n('ext-ls.codec',     'How to write a codec plugin',         'ext-logstash', 0),
+    n('ext-ls.community', 'Community Maintainer Guide',          'ext-logstash', 1),
+    n('ext-ls.core',      'Extending Logstash core',             'ext-logstash', 2),
+    n('ext-ls.patch',     'Contributing a patch to a plugin',   'ext-logstash', 3),
+    n('ext-ls.filter',    'How to write a filter plugin',        'ext-logstash', 4),
+    n('ext-ls.input',     'How to write an input plugin',        'ext-logstash', 5),
+    n('ext-ls.output',    'How to write an output plugin',       'ext-logstash', 6),
+    n('ext-ls.doc',       'Document your plugin',                'ext-logstash', 7),
+    n('ext-ls.listing',   'List your plugin',                    'ext-logstash', 8),
+    n('ext-ls.publish',   'Publish your plugin to RubyGems.org', 'ext-logstash', 9),
+
+    // L3 — cd-api
+    n('cd-api.checklist', 'API docs checklist',                              'cd-api', 0),
+    n('cd-api.guidelines','Add core content',                                'cd-api', 1),
+    n('cd-api.help',      'Report issues and get help',                      'cd-api', 2),
+    n('cd-api.organize',  'Organize and annotate your API docs',             'cd-api', 3),
+    n('cd-api.overview',  'How Elastic API docs work',                       'cd-api', 4),
+    n('cd-api.quickstart','Write Elastic API docs locally: Quickstart',      'cd-api', 5),
+    n('cd-api.workflows', 'API docs workflows by product',                   'cd-api', 6),
+
+    // L3 — cd-types
+    n('cd-types.changelogs', 'Changelogs',      'cd-types', 0),
+    n('cd-types.how-tos',    'How-to guides',   'cd-types', 1),
+    n('cd-types.overviews',  'Overviews',       'cd-types', 2),
+    n('cd-types.troubleshoot','Troubleshooting','cd-types', 3),
+    n('cd-types.tutorials',  'Tutorials',       'cd-types', 4),
+
+    // L3 — cd-howto
+    n('cd-howto.cumulative',  'Write cumulative documentation',       'cd-howto', 0),
+    n('cd-howto.issues',      'How to create good docs issues',       'cd-howto', 1),
+    n('cd-howto.integrations','How to update Integrations documentation','cd-howto', 2),
+
+    // L3 — cd-style
+    n('cd-style.access',      'Accessibility',          'cd-style', 0),
+    n('cd-style.formatting',  'Formatting',             'cd-style', 1),
+    n('cd-style.grammar',     'Grammar and spelling',   'cd-style', 2),
+    n('cd-style.ui-writing',  'Writing about the UI',   'cd-style', 3),
+    n('cd-style.voice-tone',  'Voice and tone',         'cd-style', 4),
+    n('cd-style.word-choice', 'Word choice',            'cd-style', 5),
+  ]);
+
+  // ── Original lookup map ──────────────────────────────────────
+  const origById = new Map(ORIGINAL_NODES.map(x => [x.id, x]));
+  let stateById = new Map();
+
+  function computeDepth(id, byIdMap) {
+    let depth = 0, cur = byIdMap.get(id);
+    while (cur && cur.parentId !== null) { depth++; cur = byIdMap.get(cur.parentId); }
+    return depth;
+  }
+
+  // ── State ────────────────────────────────────────────────────
+  // v2 starts empty — user builds nav from scratch
+  let state = { nodes: [] };
+
+  const collapsed = new Set();    // right panel collapse state
+  const refCollapsed = new Set(); // left panel collapse state
+
+  // ── Collapsed init ───────────────────────────────────────────
+  function initCollapsed() {
+    // Right panel: collapse all nodes that are parents
+    collapsed.clear();
+    const rightParentIds = new Set(state.nodes.map(x => x.parentId).filter(Boolean));
+    state.nodes.forEach(nd => {
+      if (rightParentIds.has(nd.id)) collapsed.add(nd.id);
+    });
+
+    // Left panel: collapse all non-leaves in ORIGINAL_NODES
+    refCollapsed.clear();
+    const origParentIds = new Set(ORIGINAL_NODES.map(x => x.parentId).filter(Boolean));
+    ORIGINAL_NODES.forEach(nd => {
+      if (origParentIds.has(nd.id)) refCollapsed.add(nd.id);
+    });
+  }
+
+  // ── Node helpers ─────────────────────────────────────────────
+  function getChildren(nodes, parentId) {
+    return nodes.filter(x => x.parentId === parentId).sort((a, b) => a.order - b.order);
+  }
+
+  function getNodeById(id) {
+    return state.nodes.find(x => x.id === id);
+  }
+
+  function getSubtreeIds(id) {
+    const result = [];
+    const queue = [id];
+    while (queue.length) {
+      const cur = queue.shift();
+      result.push(cur);
+      state.nodes.filter(x => x.parentId === cur).forEach(c => queue.push(c.id));
+    }
+    return result;
+  }
+
+  // ── Status helpers ───────────────────────────────────────────
+  function getBadgeTooltip(node, status) {
+    const orig = origById.get(node.id);
+    if (!orig) return '';
+    const parts = [];
+    let cur = orig;
+    while (cur) { parts.unshift(cur.title); cur = cur.parentId ? origById.get(cur.parentId) : null; }
+    return 'previous: ' + parts.join(' > ');
+  }
+
+  function getStatus(node) {
+    const orig = origById.get(node.id);
+    if (!orig) return 'new';
+    const titleChanged = node.title !== orig.title;
+    const parentChanged = node.parentId !== orig.parentId;
+    const orderChanged = node.order !== orig.order;
+    let moveType = null;
+    if (parentChanged) {
+      const od = computeDepth(node.id, origById);
+      const nd = computeDepth(node.id, stateById);
+      if (nd > od) moveType = 'demoted';
+      else if (nd < od) moveType = 'promoted';
+      else moveType = 'moved';
+    } else if (orderChanged) {
+      moveType = 'reordered';
+    }
+    if (titleChanged && moveType) return 'combo';
+    if (titleChanged) return 'renamed';
+    return moveType;
+  }
+
+  function getPlacedIds() {
+    return new Set(state.nodes.map(x => x.id));
+  }
+
+  // ── Visible rows builder ─────────────────────────────────────
+  function buildRows(nodes, collapsedSet, { draggingIds = null } = {}) {
+    const rows = [];
+    const skipIds = draggingIds ? new Set(draggingIds) : new Set();
+
+    function walk(parentId, depth) {
+      getChildren(nodes, parentId).forEach(child => {
+        if (skipIds.has(child.id)) return;
+        rows.push({ node: child, depth });
+        if (!collapsedSet.has(child.id)) {
+          walk(child.id, depth + 1);
+        }
+      });
+    }
+
+    nodes.filter(x => x.parentId === null).sort((a, b) => a.order - b.order).forEach(root => {
+      if (skipIds.has(root.id)) return;
+      rows.push({ node: root, depth: 0 });
+      if (!collapsedSet.has(root.id)) {
+        walk(root.id, 1);
+      }
+    });
+
+    return rows;
+  }
+
+  function getVisibleRows(draggingIds) {
+    return buildRows(state.nodes, collapsed, { draggingIds });
+  }
+
+  // ── Row builder ──────────────────────────────────────────────
+  function buildRefRowEl(node, depth) {
+    const placedIds = getPlacedIds();
+    const isPlaced = placedIds.has(node.id);
+    const hasChildren = ORIGINAL_NODES.some(x => x.parentId === node.id);
+    const isCollapsed = refCollapsed.has(node.id);
+
+    const div = document.createElement('div');
+    div.className = `row depth-${depth}${isPlaced ? ' already-placed' : ''}`;
+    div.dataset.id = node.id;
+    div.dataset.depth = depth;
+    div.style.paddingLeft = `calc(8px + ${depth} * 20px)`;
+
+    // Toggle
+    const toggle = document.createElement('div');
+    if (hasChildren) {
+      toggle.className = 'row-toggle';
+      toggle.textContent = isCollapsed ? '\u25b6' : '\u25bc';
+      toggle.dataset.action = 'toggle';
+    } else {
+      toggle.className = 'row-toggle spacer';
+    }
+    div.appendChild(toggle);
+
+    // Status dot
+    const dot = document.createElement('span');
+    dot.className = 'ref-dot ' + (isPlaced ? 'placed' : 'missing');
+    dot.textContent = isPlaced ? '\u2713' : '\u25cf';
+    dot.title = isPlaced ? 'Placed in your navigation' : 'Not yet placed';
+    div.appendChild(dot);
+
+    // Title (read-only)
+    const title = document.createElement('div');
+    title.className = 'row-title';
+    title.textContent = node.title;
+    div.appendChild(title);
+
+    return div;
+  }
+
+  function buildRightRowEl(node, depth) {
+    const hasChildren = state.nodes.some(x => x.parentId === node.id);
+    const isCollapsed = collapsed.has(node.id);
+    const status = getStatus(node);
+
+    const div = document.createElement('div');
+    div.className = `row depth-${depth}`;
+    div.dataset.id = node.id;
+    div.dataset.depth = depth;
+    div.style.paddingLeft = `calc(8px + ${depth} * 20px)`;
+
+    // Toggle
+    const toggle = document.createElement('div');
+    if (hasChildren) {
+      toggle.className = 'row-toggle';
+      toggle.textContent = isCollapsed ? '\u25b6' : '\u25bc';
+      toggle.dataset.action = 'toggle';
+    } else {
+      toggle.className = 'row-toggle spacer';
+    }
+    div.appendChild(toggle);
+
+    // Drag handle
+    const handle = document.createElement('div');
+    handle.className = 'row-handle';
+    handle.textContent = '\u2807';
+    handle.dataset.action = 'drag';
+    div.appendChild(handle);
+
+    // Title + badge wrapped together
+    const main = document.createElement('div');
+    main.className = 'row-main';
+
+    const title = document.createElement('div');
+    title.className = 'row-title';
+    title.textContent = node.title;
+    title.contentEditable = 'true';
+    title.spellcheck = false;
+    title.dataset.action = 'edit';
+    main.appendChild(title);
+
+    if (status) {
+      const badge = document.createElement('span');
+      const badgeClasses = { new: 'badge-new', reordered: 'badge-reordered', moved: 'badge-moved', promoted: 'badge-promoted', demoted: 'badge-demoted', renamed: 'badge-renamed', combo: 'badge-combo' };
+      const badgeLabels = { new: 'new', reordered: 'reordered', moved: 'moved', promoted: 'promoted', demoted: 'demoted', renamed: 'renamed', combo: 'moved+renamed' };
+      badge.className = 'badge ' + (badgeClasses[status] || '');
+      badge.textContent = badgeLabels[status] || status;
+      const tooltip = getBadgeTooltip(node, status);
+      if (tooltip) badge.title = tooltip;
+      main.appendChild(badge);
+    }
+
+    div.appendChild(main);
+
+    // Action buttons
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+    [['add-child', '+child'], ['add-sibling', '+sibling'], ['delete', 'Delete']].forEach(([action, label]) => {
+      const btn = document.createElement('button');
+      btn.className = 'act-btn' + (action === 'delete' ? ' del' : '');
+      btn.textContent = label;
+      btn.dataset.action = action;
+      actions.appendChild(btn);
+    });
+    div.appendChild(actions);
+
+    return div;
+  }
+
+  // ── Render ───────────────────────────────────────────────────
+  function render() {
+    stateById = new Map(state.nodes.map(x => [x.id, x]));
+    renderRight();
+    renderRef();
+    renderDiff();
+    saveState();
+  }
+
+  function renderRight() {
+    const treeEl = document.getElementById('tree');
+    const rows = getVisibleRows();
+
+    // Show empty state
+    let emptyEl = document.getElementById('tree-empty');
+    if (state.nodes.length === 0) {
+      if (!emptyEl) {
+        emptyEl = document.createElement('div');
+        emptyEl.id = 'tree-empty';
+        emptyEl.innerHTML = '<div id="tree-empty-inner">Drag a section to start, or <button class="empty-add" onclick="App.addRootNode()">+ add a new item</button></div>';
+        document.getElementById('tree-panel').appendChild(emptyEl);
+      }
+      treeEl.innerHTML = '';
+      return;
+    } else {
+      if (emptyEl) emptyEl.remove();
+    }
+
+    const frag = document.createDocumentFragment();
+    rows.forEach(({ node, depth }) => {
+      frag.appendChild(buildRightRowEl(node, depth));
+    });
+
+    const createBtn = document.createElement('button');
+    createBtn.className = 'tree-create-btn';
+    createBtn.textContent = '+ Create item';
+    createBtn.onclick = () => App.addRootNode();
+    frag.appendChild(createBtn);
+
+    treeEl.innerHTML = '';
+    treeEl.appendChild(frag);
+  }
+
+  function renderRef() {
+    const refEl = document.getElementById('ref-tree');
+    const rows = buildRows(ORIGINAL_NODES, refCollapsed);
+    const frag = document.createDocumentFragment();
+    rows.forEach(({ node, depth }) => {
+      frag.appendChild(buildRefRowEl(node, depth));
+    });
+    refEl.innerHTML = '';
+    refEl.appendChild(frag);
+  }
+
+  // ── Diff panel ───────────────────────────────────────────────
+  function renderDiff() {
+    const panel = document.getElementById('diff-content');
+    if (!document.getElementById('diff-panel').classList.contains('open')) return;
+
+    const placedIds = getPlacedIds();
+    const notPlaced = ORIGINAL_NODES.filter(x => !placedIds.has(x.id));
+    const newItems = [], reorderedItems = [], movedItems = [], promotedItems = [], demotedItems = [], renamedItems = [], comboItems = [];
+    state.nodes.forEach(nd => {
+      const s = getStatus(nd);
+      if (s === 'new') newItems.push(nd);
+      else if (s === 'reordered') reorderedItems.push(nd);
+      else if (s === 'moved') movedItems.push(nd);
+      else if (s === 'promoted') promotedItems.push(nd);
+      else if (s === 'demoted') demotedItems.push(nd);
+      else if (s === 'renamed') renamedItems.push(nd);
+      else if (s === 'combo') comboItems.push(nd);
+    });
+
+    const sections = [
+      { label: 'Not yet placed', items: notPlaced, badge: 'badge-renamed' },
+      { label: 'New items', items: newItems, badge: 'badge-new' },
+      { label: 'Reordered', items: reorderedItems, badge: 'badge-reordered' },
+      { label: 'Moved (same level)', items: movedItems, badge: 'badge-moved' },
+      { label: 'Promoted (level up)', items: promotedItems, badge: 'badge-promoted' },
+      { label: 'Demoted (level down)', items: demotedItems, badge: 'badge-demoted' },
+      { label: 'Renamed', items: renamedItems, badge: 'badge-renamed' },
+      { label: 'Moved + Renamed', items: comboItems, badge: 'badge-combo' },
+    ];
+
+    if (sections.every(s => s.items.length === 0)) {
+      panel.innerHTML = '<div class="diff-empty">All items placed, no changes.</div>';
+      return;
+    }
+
+    let html = '';
+    sections.forEach(({ label, items, badge }) => {
+      if (!items.length) return;
+      html += `<div class="diff-section"><h3>${label} <span class="badge ${badge}">${items.length}</span></h3>`;
+      items.forEach(nd => {
+        const orig = origById.get(nd.id);
+        html += `<div class="diff-item">`;
+        html += `<div class="di-title">${esc(nd.title)}</div>`;
+        if (orig && nd.title !== orig.title) {
+          html += `<div class="di-detail">Was: ${esc(orig.title)}</div>`;
+        }
+        if (orig && nd.parentId !== orig.parentId) {
+          const origParent = origById.get(orig.parentId);
+          const newParent = getNodeById(nd.parentId);
+          html += `<div class="di-detail">From: ${esc(origParent ? origParent.title : '(root)')}</div>`;
+          html += `<div class="di-detail">To: ${esc(newParent ? newParent.title : '(root)')}</div>`;
+        }
+        html += `</div>`;
+      });
+      html += '</div>';
+    });
+    panel.innerHTML = html;
+  }
+
+  function esc(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Drag state ───────────────────────────────────────────────
+  let dragState = null;
+
+  // ── LEFT panel drag (from-left) ──────────────────────────────
+  document.getElementById('ref-tree').addEventListener('pointerdown', e => {
+    // Only initiate drag from row, not toggle button
+    const row = e.target.closest('.row');
+    if (!row) return;
+    const actionEl = e.target.closest('[data-action]');
+    if (actionEl && actionEl.dataset.action === 'toggle') return; // let toggle click handle it
+
+    e.preventDefault();
+    const id = row.dataset.id;
+
+    // Check if already placed
+    if (getPlacedIds().has(id)) {
+      flash('Already placed in your navigation');
+      return;
+    }
+
+    const origNode = origById.get(id);
+    if (!origNode) return;
+
+    const ghost = document.getElementById('drag-ghost');
+    ghost.textContent = origNode.title;
+    ghost.style.display = 'block';
+    ghost.style.left = (e.clientX + 12) + 'px';
+    ghost.style.top = (e.clientY - 12) + 'px';
+
+    dragState = {
+      mode: 'from-left',
+      id,
+      origNode,
+      dropIndex: null,
+      dropDepth: null,
+    };
+
+    // Capture pointer on the ref panel
+    document.getElementById('ref-panel').setPointerCapture(e.pointerId);
+  });
+
+  // ── RIGHT panel drag (within-right) ─────────────────────────
+  document.getElementById('tree').addEventListener('pointerdown', e => {
+    const handle = e.target.closest('[data-action="drag"]');
+    if (!handle) return;
+    const row = handle.closest('.row');
+    if (!row) return;
+    e.preventDefault();
+    const id = row.dataset.id;
+    const node = getNodeById(id);
+    if (!node) return;
+
+    const ghost = document.getElementById('drag-ghost');
+    ghost.textContent = node.title;
+    ghost.style.display = 'block';
+    ghost.style.left = (e.clientX + 12) + 'px';
+    ghost.style.top = (e.clientY - 12) + 'px';
+
+    dragState = {
+      mode: 'within-right',
+      id,
+      subtreeIds: getSubtreeIds(id),
+      dropIndex: null,
+      dropDepth: null,
+    };
+
+    document.getElementById('tree-panel').setPointerCapture(e.pointerId);
+  });
+
+  // ── Shared pointermove ───────────────────────────────────────
+  document.addEventListener('pointermove', e => {
+    if (!dragState) return;
+
+    const ghost = document.getElementById('drag-ghost');
+    ghost.style.left = (e.clientX + 12) + 'px';
+    ghost.style.top = (e.clientY - 12) + 'px';
+
+    const treePanel = document.getElementById('tree-panel');
+    const treePanelRect = treePanel.getBoundingClientRect();
+    const isOverRight = e.clientX >= treePanelRect.left && e.clientX <= treePanelRect.right
+                     && e.clientY >= treePanelRect.top  && e.clientY <= treePanelRect.bottom;
+
+    const dropLine = document.getElementById('drop-line');
+
+    if (dragState.mode === 'from-left') {
+      if (isOverRight) {
+        treePanel.classList.add('drag-target');
+        updateDropIndicator(e, treePanelRect, dragState.mode === 'from-left' ? null : dragState.subtreeIds);
+      } else {
+        treePanel.classList.remove('drag-target');
+        dropLine.style.display = 'none';
+        dragState.dropIndex = null;
+        dragState.dropDepth = null;
+      }
+    } else {
+      // within-right: always compute drop
+      updateDropIndicator(e, treePanelRect, dragState.subtreeIds);
+    }
+  });
+
+  function clearDropParent() {
+    document.querySelectorAll('.row.drop-parent').forEach(el => el.classList.remove('drop-parent'));
+  }
+
+  function updateDropIndicator(e, treeRect, skipIds) {
+    const treeEl = document.getElementById('tree');
+    const treePanel = document.getElementById('tree-panel');
+    const dropLine = document.getElementById('drop-line');
+
+    clearDropParent();
+
+    const rows = getVisibleRows(skipIds);
+    const rowEls = Array.from(treeEl.querySelectorAll('.row'));
+    const rowPositions = rowEls.map(el => {
+      const r = el.getBoundingClientRect();
+      return { id: el.dataset.id, top: r.top, bottom: r.bottom, midY: r.top + r.height / 2 };
+    });
+
+    if (rowPositions.length === 0) { dropLine.style.display = 'none'; return; }
+
+    // Find insert index
+    let insertIndex = 0;
+    for (let i = 0; i < rowPositions.length; i++) {
+      if (e.clientY > rowPositions[i].midY) insertIndex = i + 1;
+    }
+
+    // Depth from X position relative to tree panel
+    const xOffset = e.clientX - treeRect.left - 8;
+    let depthFromX = Math.round(xOffset / 20);
+
+    const rowAbove = rows[insertIndex - 1];
+    const rowBelow = rows[insertIndex];
+
+    let maxDepth = rowAbove ? Math.min(3, rowAbove.depth + 1) : 0;
+    let minDepth = rowBelow ? rowBelow.depth : 0;
+    if (minDepth < 0) minDepth = 0;
+
+    const clampedDepth = Math.max(minDepth, Math.min(maxDepth, Math.max(0, depthFromX)));
+
+    dragState.dropIndex = insertIndex;
+    dragState.dropDepth = clampedDepth;
+
+    // Highlight parent row (the row at depth-1 that will contain the dropped item)
+    if (clampedDepth > 0) {
+      for (let i = insertIndex - 1; i >= 0; i--) {
+        if (rows[i] && rows[i].depth === clampedDepth - 1) {
+          const parentEl = treeEl.querySelector(`.row[data-id="${rows[i].node.id}"]`);
+          if (parentEl) parentEl.classList.add('drop-parent');
+          break;
+        }
+        if (rows[i] && rows[i].depth < clampedDepth - 1) break;
+      }
+    }
+
+    // Position drop line
+    let lineY;
+    if (insertIndex === 0) {
+      lineY = rowPositions[0].top - treeRect.top + treePanel.scrollTop;
+    } else if (insertIndex >= rowPositions.length) {
+      lineY = rowPositions[rowPositions.length - 1].bottom - treeRect.top + treePanel.scrollTop;
+    } else {
+      lineY = rowPositions[insertIndex - 1].bottom - treeRect.top + treePanel.scrollTop;
+    }
+
+    const lineLeft = 8 + clampedDepth * 20;
+    dropLine.style.display = 'block';
+    dropLine.style.top = lineY + 'px';
+    dropLine.style.left = lineLeft + 'px';
+  }
+
+  // ── Shared pointerup ─────────────────────────────────────────
+  document.addEventListener('pointerup', e => {
+    if (!dragState) return;
+
+    const ghost = document.getElementById('drag-ghost');
+    const dropLine = document.getElementById('drop-line');
+    const treePanel = document.getElementById('tree-panel');
+
+    ghost.style.display = 'none';
+    dropLine.style.display = 'none';
+    treePanel.classList.remove('drag-target');
+    clearDropParent();
+
+    const ds = dragState;
+    dragState = null;
+
+    if (ds.mode === 'from-left') {
+      handleDropFromLeft(ds, e);
+    } else {
+      handleDropWithinRight(ds);
+    }
+  });
+
+  document.addEventListener('pointercancel', () => {
+    if (!dragState) return;
+    dragState = null;
+    clearDropParent();
+    document.getElementById('drag-ghost').style.display = 'none';
+    document.getElementById('drop-line').style.display = 'none';
+    document.getElementById('tree-panel').classList.remove('drag-target');
+  });
+
+  // ── Drop from left ───────────────────────────────────────────
+  function handleDropFromLeft(ds, e) {
+    const treePanel = document.getElementById('tree-panel');
+    const treePanelRect = treePanel.getBoundingClientRect();
+    const isOverRight = e.clientX >= treePanelRect.left && e.clientX <= treePanelRect.right
+                     && e.clientY >= treePanelRect.top  && e.clientY <= treePanelRect.bottom;
+
+    if (!isOverRight) return; // dropped outside right panel — cancel
+
+    // Double-check not already placed (race condition guard)
+    if (getPlacedIds().has(ds.id)) {
+      flash('Already placed');
+      return;
+    }
+
+    const { dropIndex, dropDepth } = ds;
+    const rows = getVisibleRows(null);
+
+    // Determine parentId
+    let newParentId = null;
+    if (dropDepth === null || dropIndex === null) {
+      // Dropped on empty panel or no indicator — add at root end
+      newParentId = null;
+    } else if (dropDepth > 0) {
+      for (let i = (dropIndex - 1); i >= 0; i--) {
+        if (rows[i].depth === dropDepth - 1) {
+          newParentId = rows[i].node.id;
+          break;
+        }
+        if (rows[i].depth < dropDepth - 1) break;
+      }
+      if (!newParentId) {
+        // Couldn't find parent at right depth, fall back to root
+        newParentId = null;
+      }
+    }
+
+    // Auto-expand parent if it was collapsed
+    if (newParentId && collapsed.has(newParentId)) {
+      collapsed.delete(newParentId);
+    }
+
+    // Find insertion order
+    let insertBeforeId = null;
+    if (dropIndex !== null && dropDepth !== null) {
+      for (let i = dropIndex; i < rows.length; i++) {
+        if (rows[i].depth === dropDepth && rows[i].node.parentId === newParentId) {
+          insertBeforeId = rows[i].node.id;
+          break;
+        }
+        if (rows[i].depth < dropDepth) break;
+      }
+    }
+
+    const siblings = getChildren(state.nodes, newParentId);
+    let insertAt = siblings.length;
+    if (insertBeforeId) {
+      const idx = siblings.findIndex(x => x.id === insertBeforeId);
+      if (idx >= 0) insertAt = idx;
+    }
+
+    // Shift siblings up
+    siblings.filter((s, i) => i >= insertAt).forEach(s => s.order++);
+
+    // Insert the dragged node plus all its original descendants
+    const placedIds = getPlacedIds();
+    function insertSubtree(origNode, parentId, order) {
+      if (placedIds.has(origNode.id)) return; // skip already-placed nodes
+      state.nodes.push({ id: origNode.id, title: origNode.title, parentId, order });
+      const children = ORIGINAL_NODES
+        .filter(x => x.parentId === origNode.id)
+        .sort((a, b) => a.order - b.order);
+      if (children.length > 0) collapsed.add(origNode.id);
+      children.forEach((child, i) => insertSubtree(child, origNode.id, i));
+    }
+    insertSubtree(ds.origNode, newParentId, insertAt);
+
+    render();
+  }
+
+  // ── Drop within right ────────────────────────────────────────
+  function handleDropWithinRight(ds) {
+    const { id, subtreeIds, dropIndex, dropDepth } = ds;
+    if (dropIndex === null || dropDepth === null) { render(); return; }
+
+    const rows = getVisibleRows(subtreeIds);
+    const subtreeSet = new Set(subtreeIds);
+
+    // Find new parent
+    let newParentId = null;
+    if (dropDepth > 0) {
+      for (let i = dropIndex - 1; i >= 0; i--) {
+        if (rows[i].depth === dropDepth - 1) {
+          newParentId = rows[i].node.id;
+          break;
+        }
+        if (rows[i].depth < dropDepth - 1) break;
+      }
+      if (!newParentId) { render(); return; }
+    }
+
+    // Find which sibling to insert before
+    let insertBeforeId = null;
+    for (let i = dropIndex; i < rows.length; i++) {
+      if (rows[i].depth === dropDepth && rows[i].node.parentId === newParentId) {
+        insertBeforeId = rows[i].node.id;
+        break;
+      }
+      if (rows[i].depth < dropDepth) break;
+    }
+
+    const draggedNode = getNodeById(id);
+    if (!draggedNode) { render(); return; }
+
+    const oldParentId = draggedNode.parentId;
+    draggedNode.parentId = newParentId;
+
+    // Renumber old parent's remaining children
+    const oldSiblings = getChildren(state.nodes.filter(x => !subtreeSet.has(x.id)), oldParentId);
+    oldSiblings.forEach((s, i) => s.order = i);
+
+    // Insert at correct position in new parent
+    const newSiblings = getChildren(state.nodes.filter(x => !subtreeSet.has(x.id)), newParentId);
+    let insertAt = newSiblings.length;
+    if (insertBeforeId) {
+      const idx = newSiblings.findIndex(x => x.id === insertBeforeId);
+      if (idx >= 0) insertAt = idx;
+    }
+    draggedNode.order = insertAt - 0.5;
+
+    // Renumber new parent's children
+    const allNewSiblings = getChildren(state.nodes, newParentId);
+    allNewSiblings.sort((a, b) => a.order - b.order).forEach((s, i) => s.order = i);
+
+    render();
+  }
+
+  // ── Event delegation: left panel ─────────────────────────────
+  document.getElementById('ref-tree').addEventListener('click', e => {
+    const row = e.target.closest('.row');
+    if (!row) return;
+    const actionEl = e.target.closest('[data-action]');
+    if (actionEl && actionEl.dataset.action === 'toggle') {
+      const id = row.dataset.id;
+      if (refCollapsed.has(id)) refCollapsed.delete(id); else refCollapsed.add(id);
+      renderRef();
+    }
+  });
+
+  // ── Event delegation: right panel ────────────────────────────
+  document.getElementById('tree').addEventListener('click', e => {
+    const row = e.target.closest('.row');
+    if (!row) return;
+    const id = row.dataset.id;
+    const actionEl = e.target.closest('[data-action]');
+    const action = actionEl && actionEl.dataset.action;
+
+    if (action === 'toggle') {
+      if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
+      renderRight();
+      return;
+    }
+    if (action === 'delete') { e.preventDefault(); deleteNode(id); return; }
+    if (action === 'add-child') { e.preventDefault(); addNode(id, true); return; }
+    if (action === 'add-sibling') { e.preventDefault(); addNode(id, false); return; }
+  });
+
+  document.getElementById('tree').addEventListener('focusout', e => {
+    if (e.target.dataset.action !== 'edit') return;
+    const row = e.target.closest('.row');
+    if (!row) return;
+    const id = row.dataset.id;
+    const nd = getNodeById(id);
+    if (!nd) return;
+    const newTitle = e.target.textContent.trim();
+    if (newTitle && newTitle !== nd.title) {
+      nd.title = newTitle;
+      render();
+    } else if (!newTitle) {
+      e.target.textContent = nd.title;
+    }
+  });
+
+  document.getElementById('tree').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.dataset.action === 'edit') {
+      e.preventDefault();
+      e.target.blur();
+    }
+  });
+
+  // ── Node mutations ───────────────────────────────────────────
+  function deleteNode(id) {
+    const subtree = getSubtreeIds(id);
+    state.nodes = state.nodes.filter(x => !subtree.includes(x.id));
+    render();
+  }
+
+  function addNode(refId, asChild) {
+    const ref = getNodeById(refId);
+    if (!ref) return;
+    const newId = 'new-' + Date.now();
+    if (asChild) {
+      const siblings = getChildren(state.nodes, refId);
+      state.nodes.push({ id: newId, title: 'New item', parentId: refId, order: siblings.length });
+      collapsed.delete(refId);
+    } else {
+      const siblings = getChildren(state.nodes, ref.parentId);
+      const insertOrder = ref.order + 1;
+      siblings.filter(s => s.order >= insertOrder).forEach(s => s.order++);
+      state.nodes.push({ id: newId, title: 'New item', parentId: ref.parentId, order: insertOrder });
+    }
+    render();
+    setTimeout(() => {
+      const el = document.querySelector(`#tree .row[data-id="${newId}"] .row-title`);
+      if (el) { el.focus(); document.execCommand('selectAll', false, null); }
+    }, 50);
+  }
+
+  function addRootNode() {
+    const newId = 'new-' + Date.now();
+    const order = state.nodes.filter(x => x.parentId === null).length;
+    state.nodes.push({ id: newId, title: 'New item', parentId: null, order });
+    render();
+    setTimeout(() => {
+      const el = document.querySelector(`#tree .row[data-id="${newId}"] .row-title`);
+      if (el) { el.focus(); document.execCommand('selectAll', false, null); }
+    }, 50);
+  }
+
+  // ── Persistence ───────────────────────────────────────────────
+  function saveState() {
+    localStorage.setItem('cardSortV2', JSON.stringify(state));
+  }
+
+  function loadState() {
+    const raw = localStorage.getItem('cardSortV2');
+    if (!raw) { flash('No saved session found.'); render(); return; }
+    try {
+      state = JSON.parse(raw);
+      initCollapsed();
+      render();
+      flash('Loaded!');
+    } catch (ex) {
+      flash('Failed to load: ' + ex.message);
+    }
+  }
+
+  function resetState() {
+    if (!confirm('Reset? All your navigation changes will be lost.')) return;
+    state = { nodes: [] };
+    initCollapsed();
+    render();
+    flash('Reset — start fresh.');
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nav-design-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flash('Exported!');
+  }
+
+  function showImport() {
+    document.getElementById('import-textarea').value = '';
+    document.getElementById('modal-overlay').classList.add('open');
+  }
+
+  function closeImport() {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+
+  function doImport() {
+    const raw = document.getElementById('import-textarea').value.trim();
+    if (!raw) { flash('Nothing to import.'); return; }
+    try {
+      const loaded = JSON.parse(raw);
+      if (!loaded.nodes || !Array.isArray(loaded.nodes)) throw new Error('Invalid format: missing nodes array');
+      state = loaded;
+      initCollapsed();
+      render();
+      closeImport();
+      flash('Imported!');
+    } catch (ex) {
+      flash('Import failed: ' + ex.message);
+    }
+  }
+
+  function toggleDiff() {
+    const panel = document.getElementById('diff-panel');
+    const btn = document.getElementById('btn-diff');
+    if (panel.classList.contains('open')) {
+      panel.classList.remove('open');
+      btn.textContent = 'Show missing';
+    } else {
+      panel.classList.add('open');
+      btn.textContent = 'Hide missing';
+      renderDiff();
+    }
+  }
+
+  // ── Flash ─────────────────────────────────────────────────────
+  let flashTimer = null;
+  function flash(msg) {
+    const el = document.getElementById('flash');
+    el.textContent = msg;
+    el.classList.add('show');
+    if (flashTimer) clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => el.classList.remove('show'), 2000);
+  }
+
+  // ── Keyboard shortcuts ────────────────────────────────────────
+  document.addEventListener('keydown', e => {
+  });
+
+  document.getElementById('modal-overlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('modal-overlay')) closeImport();
+  });
+
+  // ── Init ─────────────────────────────────────────────────────
+  initCollapsed();
+  const saved = localStorage.getItem('cardSortV2');
+  if (saved) {
+    try {
+      state = JSON.parse(saved);
+    } catch (e) {
+      state = { nodes: [] };
+    }
+  }
+  initCollapsed();
+  render();
+
+  return { saveState, loadState, resetState, exportJSON, showImport, closeImport, doImport, toggleDiff, addRootNode };
+})();
+</script>
+</body>
+</html>
